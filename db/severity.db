@@ -1,0 +1,7 @@
+# MonPulse Severity Level Definitions
+# Format: LEVEL:SCORE_WEIGHT:Description
+CRITICAL:20:Immediate risk; system compromise likely
+HIGH:10:Significant risk; should be remediated urgently
+MEDIUM:5:Moderate risk; schedule remediation
+LOW:2:Minor risk; improve when possible
+INFO:0:Informational; no direct risk

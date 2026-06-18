@@ -1,0 +1,287 @@
+#!/bin/sh
+# MonPulse Compliance Scanner — Main Entrypoint
+# POSIX sh only; no bash/zsh-isms
+
+VERSION="1.0.0"
+TOOL_NAME="MonPulse Compliance"
+BASEDIR="$(cd "$(dirname "$0")" && pwd)"
+
+# ── Globals (must be set before library imports that reference them) ───────────
+PROFILE="${BASEDIR}/default.conf"
+OUTPUT_FORMAT="terminal"
+FRAMEWORKS="all"
+PLUGINS_FILTER="all"
+SKIP_TESTS=""
+QUIET=0
+NO_COLOR=0
+DEBUG=0
+ERROR_ON_WARNINGS=0
+REPORT_DIR="/var/log/monpulse"
+MACHINE_ROLE="server"
+
+# Results storage (newline-delimited flat files written to tmpdir)
+TMPDIR_MP="$(mktemp -d /tmp/monpulse.XXXXXX)"
+RESULTS_FILE="${TMPDIR_MP}/results.txt"
+WARNINGS_FILE="${TMPDIR_MP}/warnings.txt"
+SUGGESTIONS_FILE="${TMPDIR_MP}/suggestions.txt"
+
+# ── Library imports (after TMPDIR_MP so all path variables are set) ───────────
+. "${BASEDIR}/lib/output.sh"
+. "${BASEDIR}/lib/os.sh"
+. "${BASEDIR}/lib/system.sh"
+. "${BASEDIR}/lib/core.sh"
+. "${BASEDIR}/lib/scoring.sh"
+
+# ── Cleanup on exit ───────────────────────────────────────────────────────────
+cleanup() {
+    rm -rf "${TMPDIR_MP}"
+}
+trap cleanup EXIT INT TERM
+
+# ── Argument parsing ─────────────────────────────────────────────────────────
+parse_args() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            audit)
+                shift
+                CMD_AUDIT=1
+                case "$1" in
+                    system)    AUDIT_TARGET="system"  ; shift ;;
+                    plugin)    AUDIT_TARGET="plugin"  ; shift ; AUDIT_PLUGIN="$1" ; shift ;;
+                    *)         AUDIT_TARGET="system" ;;
+                esac
+                ;;
+            show)
+                shift
+                CMD_SHOW="$1"
+                shift
+                ;;
+            --profile)       PROFILE="$2"         ; shift 2 ;;
+            --output)        OUTPUT_FORMAT="$2"    ; shift 2 ;;
+            --framework)     FRAMEWORKS="$2"       ; shift 2 ;;
+            --plugin)        PLUGINS_FILTER="$2"   ; shift 2 ;;
+            --skip-test)     SKIP_TESTS="${SKIP_TESTS} $2" ; shift 2 ;;
+            --quiet)         QUIET=1               ; shift ;;
+            --no-color)      NO_COLOR=1            ; shift ;;
+            --debug)         DEBUG=1               ; shift ;;
+            --error-on-warnings) ERROR_ON_WARNINGS=1 ; shift ;;
+            --help|-h)       usage ; exit 0 ;;
+            --version|-v)    printf '%s v%s\n' "${TOOL_NAME}" "${VERSION}" ; exit 0 ;;
+            *) LogDebug "Unknown argument: $1" ; shift ;;
+        esac
+    done
+}
+
+usage() {
+    cat <<EOF
+${TOOL_NAME} v${VERSION}
+
+Usage:
+  monpulse audit system              Full system scan (default)
+  monpulse audit plugin <name>       Run a single plugin
+  monpulse show plugins              List available plugins
+  monpulse show compliance           List supported frameworks
+  monpulse show tests                List all test IDs
+
+Options:
+  --profile <file>       Load custom .conf profile
+  --output <fmt>         terminal | json | html | all  (default: terminal)
+  --framework <list>     Comma-separated frameworks (default: all)
+  --plugin <list>        Comma-separated plugins to run
+  --skip-test <id>       Skip a specific test ID (repeatable)
+  --quiet                Print summary only
+  --no-color             Disable ANSI colors
+  --debug                Verbose debug output
+  --error-on-warnings    Exit 1 when warnings found
+  --version              Print version
+  --help                 This message
+EOF
+}
+
+# ── Profile loader ────────────────────────────────────────────────────────────
+load_profile() {
+    if [ -f "${PROFILE}" ]; then
+        LogDebug "Loading profile: ${PROFILE}"
+        # Read key=value pairs, skip comments and blanks
+        while IFS='=' read -r key value; do
+            case "${key}" in
+                \#*|"") continue ;;
+            esac
+            key="$(printf '%s' "${key}" | sed 's/[[:space:]]//g')"
+            value="$(printf '%s' "${value}" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            value="$(printf '%s' "${value}" | sed 's/#.*//')"
+            case "${key}" in
+                colors)            [ "${value}" = "no" ] && NO_COLOR=1 ;;
+                output)            OUTPUT_FORMAT="${value}" ;;
+                report_dir)        REPORT_DIR="${value}" ;;
+                plugins)           PLUGINS_FILTER="${value}" ;;
+                frameworks)        FRAMEWORKS="${value}" ;;
+                error-on-warnings) [ "${value}" = "yes" ] && ERROR_ON_WARNINGS=1 ;;
+                debug)             [ "${value}" = "yes" ] && DEBUG=1 ;;
+                quiet)             [ "${value}" = "yes" ] && QUIET=1 ;;
+                skip-tests)        SKIP_TESTS="${value}" ;;
+                machine-role)      MACHINE_ROLE="${value}" ;;
+            esac
+        done < "${PROFILE}"
+    else
+        LogDebug "Profile not found: ${PROFILE}, using defaults"
+    fi
+}
+
+# ── Plugin discovery & execution ─────────────────────────────────────────────
+discover_plugins() {
+    for dir in "${BASEDIR}/plugins"/*/; do
+        plugin_name="$(basename "${dir}")"
+        if [ -f "${dir}/checks.sh" ]; then
+            printf '%s\n' "${plugin_name}"
+        fi
+    done
+}
+
+plugin_enabled() {
+    _name="$1"
+    if [ "${PLUGINS_FILTER}" = "all" ]; then
+        return 0
+    fi
+    printf '%s' "${PLUGINS_FILTER}" | tr ',' '\n' | grep -qx "${_name}"
+}
+
+run_plugins() {
+    _plugins="$(discover_plugins)"
+    _total="$(printf '%s\n' "${_plugins}" | wc -l | tr -d ' ')"
+    _count=0
+
+    for plugin_name in ${_plugins}; do
+        _count=$((_count + 1))
+        if plugin_enabled "${plugin_name}"; then
+            LogDebug "Running plugin: ${plugin_name} [${_count}/${_total}]"
+            CURRENT_PLUGIN="${plugin_name}"
+            # shellcheck source=/dev/null
+            . "${BASEDIR}/plugins/${plugin_name}/checks.sh"
+        else
+            LogDebug "Skipping plugin: ${plugin_name}"
+        fi
+    done
+}
+
+run_single_plugin() {
+    _name="$1"
+    if [ -f "${BASEDIR}/plugins/${_name}/checks.sh" ]; then
+        CURRENT_PLUGIN="${_name}"
+        . "${BASEDIR}/plugins/${_name}/checks.sh"
+    else
+        Display --indent 0 --text "Plugin not found: ${_name}" --result "ERROR" --color RED
+        exit 1
+    fi
+}
+
+# ── Show subcommands ──────────────────────────────────────────────────────────
+show_plugins() {
+    printf '\nAvailable plugins:\n\n'
+    for dir in "${BASEDIR}/plugins"/*/; do
+        pname="$(basename "${dir}")"
+        if [ -f "${dir}/checks.sh" ]; then
+            _count="$(grep -c '^Register ' "${dir}/checks.sh" 2>/dev/null || printf '0')"
+            printf '  %-20s  %s checks\n' "${pname}" "${_count}"
+        fi
+    done
+    printf '\n'
+}
+
+show_compliance() {
+    printf '\nSupported compliance frameworks:\n\n'
+    for conf in "${BASEDIR}/compliance/"*.conf; do
+        fw="$(basename "${conf}" .conf)"
+        _count="$(grep -c '^[A-Z]' "${conf}" 2>/dev/null || printf '0')"
+        printf '  %-12s  %s control mappings\n' "${fw}" "${_count}"
+    done
+    printf '\n'
+}
+
+show_tests() {
+    if [ -f "${BASEDIR}/db/tests.db" ]; then
+        printf '\n%-12s  %-10s  %-15s  %s\n' "ID" "Severity" "Category" "Description"
+        printf '%s\n' "─────────────────────────────────────────────────────────────────"
+        while IFS=: read -r id sev cat os desc; do
+            case "${id}" in \#*|"") continue ;; esac
+            printf '%-12s  %-10s  %-15s  %s\n' "${id}" "${sev}" "${cat}" "${desc}"
+        done < "${BASEDIR}/db/tests.db"
+        printf '\n'
+    else
+        Display --indent 0 --text "tests.db not found" --result "ERROR" --color RED
+    fi
+}
+
+# ── Report output ─────────────────────────────────────────────────────────────
+generate_reports() {
+    . "${BASEDIR}/output/terminal.sh"
+    PrintTerminalSummary
+
+    case "${OUTPUT_FORMAT}" in
+        json|all)
+            . "${BASEDIR}/output/json.sh"
+            _json_path="$(WriteJSONReport)"
+            [ -n "${_json_path}" ] && printf 'JSON  → %s\n' "${_json_path}"
+            ;;
+    esac
+
+    case "${OUTPUT_FORMAT}" in
+        html|all)
+            . "${BASEDIR}/output/html.sh"
+            _html_path="$(WriteHTMLReport)"
+            [ -n "${_html_path}" ] && printf 'HTML  → %s\n' "${_html_path}"
+            ;;
+    esac
+}
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+main() {
+    parse_args "$@"
+    load_profile
+
+    InitColors
+
+    # Handle show subcommands
+    if [ -n "${CMD_SHOW}" ]; then
+        case "${CMD_SHOW}" in
+            plugins)    show_plugins    ; exit 0 ;;
+            compliance) show_compliance ; exit 0 ;;
+            tests)      show_tests      ; exit 0 ;;
+            *)          usage           ; exit 1 ;;
+        esac
+    fi
+
+    # Default to audit system
+    [ -z "${CMD_AUDIT}" ] && AUDIT_TARGET="system"
+
+    # Print banner
+    if [ "${QUIET}" -eq 0 ]; then
+        PrintBanner
+    fi
+
+    # Phase 1: OS & binary detection
+    DetectOS
+    DetectBinaries
+
+    # Phase 2: Run checks
+    if [ "${AUDIT_TARGET}" = "system" ]; then
+        run_plugins
+    elif [ "${AUDIT_TARGET}" = "plugin" ]; then
+        run_single_plugin "${AUDIT_PLUGIN}"
+    fi
+
+    # Phase 3: Scoring
+    ComputeScores
+
+    # Phase 4: Reports
+    generate_reports
+
+    # Exit code
+    if [ "${ERROR_ON_WARNINGS}" -eq 1 ]; then
+        _warn_count="$(wc -l < "${WARNINGS_FILE}" 2>/dev/null || printf '0')"
+        [ "${_warn_count}" -gt 0 ] && exit 1
+    fi
+    exit 0
+}
+
+main "$@"

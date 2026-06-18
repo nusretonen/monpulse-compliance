@@ -1,0 +1,91 @@
+# MonPulse Compliance — Test Registry
+# Format: ID:SEVERITY:CATEGORY:OS:Description
+AUTH-001:HIGH:auth:Linux,macOS,BSD:Check for accounts with UID 0 other than root
+AUTH-002:MEDIUM:auth:Linux:Check for accounts with empty passwords
+AUTH-003:HIGH:auth:Linux,macOS,BSD:Password expiration policy configured
+AUTH-004:MEDIUM:auth:Linux:PAM password complexity enforced
+AUTH-005:HIGH:auth:Linux,macOS,BSD:Sudo access restricted to authorized groups
+AUTH-006:LOW:auth:Linux:Default umask set to 027 or stricter
+AUTH-007:MEDIUM:auth:Linux:Login banners configured (issue, issue.net)
+AUTH-008:HIGH:auth:Linux:Root login disabled on console (securetty)
+AUTH-009:MEDIUM:auth:Linux:Password hashing algorithm is SHA-512 or better
+AUTH-010:LOW:auth:Linux:Inactive accounts locked after 30 days
+NET-001:HIGH:network:Linux,BSD:Firewall is active (iptables/nftables/pf)
+NET-002:MEDIUM:network:Linux,BSD:IP forwarding disabled
+NET-003:MEDIUM:network:Linux,BSD:ICMP redirects disabled
+NET-004:LOW:network:Linux,BSD:Reverse path filtering enabled
+NET-005:HIGH:network:Linux,macOS,BSD:No unexpected listening ports
+NET-006:MEDIUM:network:Linux:IPv6 disabled if not required
+NET-007:LOW:network:Linux,BSD:TCP SYN cookies enabled
+NET-008:MEDIUM:network:Linux:ARP cache settings hardened
+KRNL-001:HIGH:kernel:Linux:IP forwarding disabled in sysctl
+KRNL-002:MEDIUM:kernel:Linux:Core dumps restricted
+KRNL-003:HIGH:kernel:Linux:ASLR enabled (randomize_va_space=2)
+KRNL-004:MEDIUM:kernel:Linux:Kernel pointer exposure disabled
+KRNL-005:LOW:kernel:Linux:dmesg restriction enabled
+KRNL-006:MEDIUM:kernel:Linux:Magic SysRq key disabled or restricted
+KRNL-007:HIGH:kernel:Linux:Unprivileged BPF disabled
+KRNL-008:LOW:kernel:Linux:Kernel module loading restricted
+FS-001:HIGH:filesystem:Linux,macOS,BSD:No world-writable files in /etc
+FS-002:HIGH:filesystem:Linux,macOS,BSD:No unauthorized SUID/SGID binaries
+FS-003:MEDIUM:filesystem:Linux:Sticky bit set on world-writable directories
+FS-004:MEDIUM:filesystem:Linux:Separate partition for /tmp
+FS-005:LOW:filesystem:Linux:noexec option on /tmp mount
+FS-006:MEDIUM:filesystem:Linux:nodev option on /tmp mount
+FS-007:LOW:filesystem:Linux:Separate partition for /home
+FS-008:MEDIUM:filesystem:Linux:noexec on removable media mounts
+FS-009:HIGH:filesystem:Linux,macOS,BSD:/etc/passwd and /etc/shadow permissions correct
+FS-010:MEDIUM:filesystem:Linux:No unowned files on the filesystem
+SSH-001:HIGH:ssh:Linux,macOS,BSD:SSH Protocol 2 enforced
+SSH-002:HIGH:ssh:Linux,macOS,BSD:SSH root login disabled
+SSH-003:MEDIUM:ssh:Linux,macOS,BSD:SSH PasswordAuthentication disabled
+SSH-004:HIGH:ssh:Linux,macOS,BSD:SSH MaxAuthTries set to 4 or less
+SSH-005:MEDIUM:ssh:Linux,macOS,BSD:SSH PermitEmptyPasswords disabled
+SSH-006:MEDIUM:ssh:Linux,macOS,BSD:SSH IgnoreRhosts enabled
+SSH-007:LOW:ssh:Linux,macOS,BSD:SSH LogLevel set to INFO or VERBOSE
+SSH-008:MEDIUM:ssh:Linux,macOS,BSD:SSH LoginGraceTime 60 seconds or less
+SSH-009:LOW:ssh:Linux,macOS,BSD:SSH Banner configured
+SSH-010:MEDIUM:ssh:Linux,macOS,BSD:SSH AllowTcpForwarding disabled
+CRYPTO-001:HIGH:crypto:Linux,macOS,BSD:TLS 1.0 and 1.1 disabled system-wide
+CRYPTO-002:HIGH:crypto:Linux,macOS,BSD:Weak cipher suites disabled
+CRYPTO-003:MEDIUM:crypto:Linux,macOS,BSD:SSL certificates not expired
+CRYPTO-004:HIGH:crypto:Linux,macOS,BSD:SSL certificates valid (not self-signed in prod)
+CRYPTO-005:MEDIUM:crypto:Linux:OpenSSL FIPS mode status
+LOG-001:HIGH:logging:Linux:Syslog or rsyslog daemon running
+LOG-002:HIGH:logging:Linux:Auditd daemon running
+LOG-003:MEDIUM:logging:Linux:Log rotation configured
+LOG-004:MEDIUM:logging:Linux:Remote logging configured
+LOG-005:HIGH:logging:Linux:Audit rules for privileged commands
+LOG-006:MEDIUM:logging:Linux:Auth log exists and is not empty
+LOG-007:LOW:logging:Linux:Syslog permissions restricted
+CONT-001:HIGH:containers:Linux:Docker daemon not running as root
+CONT-002:HIGH:containers:Linux:Docker socket permissions restricted
+CONT-003:MEDIUM:containers:Linux:Docker content trust enabled
+CONT-004:MEDIUM:containers:Linux:Docker seccomp profile applied
+CONT-005:HIGH:containers:Linux:No privileged containers running
+CONT-006:LOW:containers:Linux:Docker audit rules configured
+MAL-001:HIGH:malware:Linux,macOS,BSD:No known rootkit indicators found
+MAL-002:MEDIUM:malware:Linux,macOS,BSD:No suspicious SUID binaries in unexpected locations
+MAL-003:HIGH:malware:Linux:No unexpected kernel modules loaded
+MAL-004:MEDIUM:malware:Linux:Antivirus/anti-malware tool installed
+MAL-005:HIGH:malware:Linux,macOS:No unexpected cron jobs from non-root users
+PKG-001:HIGH:packages:Linux:No packages with known critical CVEs
+PKG-002:MEDIUM:packages:Linux:Package manager GPG keys verified
+PKG-003:LOW:packages:Linux:Automatic security updates configured
+PKG-004:MEDIUM:packages:Linux:No development tools installed on production server
+PKG-005:HIGH:packages:Linux:No end-of-life software versions detected
+SVC-001:HIGH:services:Linux:No unnecessary services running (telnet, rsh, rlogin)
+SVC-002:HIGH:services:Linux:NFS configured securely if enabled
+SVC-003:MEDIUM:services:Linux:FTP server not running or secured
+SVC-004:MEDIUM:services:Linux:Samba not running unless required
+SVC-005:LOW:services:Linux:CUPS printing service disabled on servers
+SVC-006:MEDIUM:services:Linux:Avahi daemon disabled
+SVC-007:HIGH:services:Linux:No TFTP server running
+SVC-008:LOW:services:Linux:Network time synchronization configured
+WEB-001:HIGH:webservers:Linux,macOS,BSD:Web server running as non-root user
+WEB-002:MEDIUM:webservers:Linux,macOS,BSD:Server tokens/version disclosure disabled
+WEB-003:HIGH:webservers:Linux,macOS,BSD:Directory listing disabled
+WEB-004:MEDIUM:webservers:Linux,macOS,BSD:SSL configuration meets security standards
+WEB-005:MEDIUM:webservers:Linux,macOS,BSD:Security headers configured (HSTS, X-Frame-Options)
+WEB-006:LOW:webservers:Linux,macOS,BSD:Unnecessary HTTP methods disabled
+WEB-007:MEDIUM:webservers:Linux,macOS,BSD:Web server log configuration verified

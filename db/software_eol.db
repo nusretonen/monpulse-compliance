@@ -1,0 +1,26 @@
+# MonPulse End-of-Life Software Database
+# Format: PACKAGE:EOL_VERSION:EOL_DATE:Notes
+# Versions at or below EOL_VERSION are flagged
+openssl:1.0.2:2020-01-01:Use OpenSSL 1.1.1 or 3.x
+openssl:1.1.0:2019-09-11:Use OpenSSL 1.1.1 or 3.x
+python:2.7:2020-01-01:Upgrade to Python 3.8+
+python:3.6:2021-12-23:Upgrade to Python 3.8+
+python:3.7:2023-06-27:Upgrade to Python 3.8+
+php:7.4:2022-11-28:Upgrade to PHP 8.1+
+php:8.0:2023-11-26:Upgrade to PHP 8.1+
+nodejs:14:2023-04-30:Upgrade to Node.js 18+
+nodejs:16:2023-09-11:Upgrade to Node.js 18+
+mysql:5.6:2021-02-05:Upgrade to MySQL 8.0+
+mysql:5.7:2023-10-31:Upgrade to MySQL 8.0+
+postgresql:11:2023-11-09:Upgrade to PostgreSQL 14+
+postgresql:12:2024-11-14:Upgrade to PostgreSQL 14+
+redis:6.0:2022-07-31:Upgrade to Redis 7.0+
+nginx:1.18:2021-04-13:Upgrade to nginx 1.24+ (stable)
+apache:2.2:2017-07-11:Upgrade to Apache 2.4+
+debian:9:2022-06-30:Upgrade to Debian 11+
+debian:10:2024-06-30:Upgrade to Debian 11+
+ubuntu:18.04:2023-04-30:Upgrade to Ubuntu 22.04 LTS
+ubuntu:20.04:2025-04-30:Upgrade to Ubuntu 24.04 LTS
+centos:7:2024-06-30:Migrate to AlmaLinux/Rocky Linux 8+
+centos:8:2021-12-31:Migrate to AlmaLinux/Rocky Linux 8+
+rhel:7:2024-06-30:Upgrade to RHEL 8+
